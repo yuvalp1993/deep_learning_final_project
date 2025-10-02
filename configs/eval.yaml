@@ -1,0 +1,21 @@
+# @package _global_
+
+defaults:
+  - _self_
+  - datamodule: merged_random_bin_index.yaml # choose datamodule with `test_dataloader()` for evaluation
+  - model: default_transformer.yaml
+  - logger: many_loggers.yaml
+  - trainer: default.yaml
+  - paths: default.yaml
+  - extras: default.yaml
+  - hydra: default.yaml
+  - experiment: null
+
+task_name: "eval"
+
+tags: ["dev"]
+
+# passing checkpoint path is necessary for evaluation
+ckpt_path: ???
+
+run_name: default

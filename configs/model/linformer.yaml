@@ -1,0 +1,35 @@
+_target_: src.models.cformer_module.CformerLitModule
+
+net:
+  _target_: src.models.components.linformer.linformer_pytorch.LinformerWithLinearClassifier
+  input_size: 4096
+  # channels: 235
+  channels: 300
+  #channels: 600
+  dim_k: 64
+  dim_ff: 64
+  dim_d: 128
+  nhead: 8
+  depth: 2
+  activation: gelu
+  checkpoint_level: C0
+  full_attention: true
+  include_ff: true
+  parameter_sharing: none
+  num_classes: 2
+  attention_type: linformer # not relevant if full_attention is true
+# weights: [0.7, 0.3]
+weights: [0.5, 0.5]
+#weights: [0.166, 0.166, 0.166, 0.166, 0.166, 0.17]
+
+optimizer:
+  _target_: torch.optim.RAdam
+  _partial_: true
+  lr: 1e-04
+
+# scheduler:
+#   _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+#   _partial_: true
+#   mode: min
+#   factor: 0.1
+#   patience: 10

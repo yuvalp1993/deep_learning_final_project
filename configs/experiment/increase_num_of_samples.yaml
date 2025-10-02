@@ -1,0 +1,13 @@
+# @package _global_
+
+
+model:
+  net:
+    input_size: 8196
+
+datamodule:
+  batch_size_of_sample: 8196
+
+logger:
+  wandb:
+    name: increase_num_of_samples

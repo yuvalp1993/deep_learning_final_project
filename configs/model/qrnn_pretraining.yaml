@@ -1,0 +1,41 @@
+_target_: src.models.qrnn_pretraining.QRNNLitModule
+
+# QRNN parameters
+lr: 1e-3
+clip: 0.25
+alpha: 1
+beta: 1
+weight_decay: 1e-6
+batch_size: ${datamodule.batch_size}
+batch_size_of_sample: ${datamodule.batch_size_of_sample}
+
+# Use a simple linear classifier instead
+decoder:
+  _target_: torch.nn.Linear
+  in_features: 256
+  out_features: 2
+
+# Use a simple LSTM encoder
+encoder:
+  _target_: torch.nn.LSTM
+  input_size: 1  # Single nucleotide value per timestep
+  hidden_size: 256
+  num_layers: 4
+  dropout: 0.2
+  batch_first: False
+
+# Optimizer - use _partial_ since we need to pass params later
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 1e-4
+  betas: [0.9, 0.999]
+  weight_decay: 1e-6
+  eps: 1e-08
+  amsgrad: false
+
+# Scheduler (optional)
+# scheduler:
+#   _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+#   _partial_: true
+#   T_max: 200

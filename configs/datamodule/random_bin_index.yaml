@@ -1,0 +1,16 @@
+_target_: src.datamodules.random_bin_index.RandomBinIndexDataModule
+
+batch_size: 4
+batch_size_of_sample: 4096
+
+num_workers: 20
+pin_memory: True
+path_to_index_files_train: /home/ilyamar/data/EGAD00001003601/shuffled_indexed_scratch/
+path_to_meta_folder_train: /home/ilyamar/data/EGAD00001003601/delimited_maps/
+path_to_index_files_val: /home/ilyamar/data/EGAD00001006132/shuffled_indexed_scratch/
+path_to_meta_folder_val: /home/ilyamar/data/EGAD00001006132/delimited_maps/
+# path_to_index_files_train: /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006132/shuffled_indexed_scratch/
+# path_to_index_files_val: /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001003601/shuffled_indexed_scratch/
+# path_to_index_files_test: /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001003601/shuffled_indexed_scratch/
+
+fast_dev_run: false

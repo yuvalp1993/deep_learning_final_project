@@ -1,0 +1,11 @@
+_target_: src.datamodules.group_bin_index.GroupBinIndexDataModule
+
+batch_size: 4
+batch_size_of_sample: 4096
+
+num_workers: 10
+pin_memory: True
+path_to_index_files_train: /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006132/ctDNA_index_100bp/
+path_to_index_files_val: /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001003601/ctDNA_index_100bp_INT_sequence_realigned/
+path_to_index_files_test: /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001003601/ctDNA_index_100bp_INT_sequence_realigned/
+fast_dev_run: False

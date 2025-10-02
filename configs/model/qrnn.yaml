@@ -1,0 +1,29 @@
+_target_: src.models.qrnn_module.QRNNLitModule
+
+lr: 1e-3
+clip: 0.25
+alpha: 1
+beta: 1
+weight_decay: 1.2e-6
+batch_size: ${datamodule.batch_size}
+batch_size_of_sample: ${datamodule.batch_size_of_sample}
+
+decoder:
+  _target_: src.models.components.model.ClassifierModel
+  nClasses: 5
+
+encoder:
+  _target_: src.models.components.model.RNNModel
+  rnn_type: QRNN
+  ntoken: 5
+  ninp: 32
+  nhid: 64
+  nlayers: 2
+  dropout: 0.65
+  dropouth: 0.65
+  dropouti: 0.65
+  dropoute: 0.65
+  wdrop: 0.65
+  tie_weights: true
+  batch_size_of_sample: ${datamodule.batch_size_of_sample}
+  seq_length: 100

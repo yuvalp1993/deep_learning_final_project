@@ -1,0 +1,40 @@
+_target_: src.models.cformer_module.CformerLitModule
+
+net:
+  _target_: src.models.components.linformer.linformer_pytorch.TransformerClassifierWithToken
+  input_dim: 200
+    #input_dim: 235
+  # num_of_samples: 8192
+  #hidden_dim: 8192
+  ## dim_head: 128
+  #nhead: 20
+  #num_classes: 2
+  #num_layers: 20
+  hidden_dim: 256
+  # dim_head: 128
+  nhead: 8
+  num_classes: 7
+  num_layers: 4
+# weights: [0.7, 0.3]
+#weights: [0.5, 0.5]
+weights: [0.2348, 0.4877, 0.5049, 0.6076, 0.7632, 1.7479, 2.6540]
+
+# Main experimental mode switch
+run_mode: "self_supervised"  # Options: "supervised", "self_supervised"
+
+# Loss function selection (only used in supervised mode)
+loss_function: "focal_loss"  # Options: "cross_entropy", "focal_loss"
+
+optimizer:
+  #_target_: torch.optim.NAdam
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 1e-04
+  weight_decay: 0.1
+
+# scheduler:
+#   _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+#   _partial_: true
+#   mode: min
+#   factor: 0.1
+#   patience: 10

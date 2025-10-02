@@ -1,0 +1,24 @@
+_target_: src.models.cformer_module.CformerLitModule
+
+net:
+  _target_: src.models.components.flash_genomics_model.flash_genomics_model.Transformer
+  dim: 99
+  group_size: 4096  # group size
+  causal: False  # autoregressive or not
+  query_key_dim: 128  # query / key dimension
+  expansion_factor: 2.0  # hidden dimension :  dim * expansion_factor
+  depth: 5
+  laplace_attn_fn: True  # new Mega paper claims this is more stable than relu squared as attention function
+
+classifier:
+  _target_: torch.nn.Linear
+  in_features: 405504
+  out_features: 2   # num of classes
+
+# weights: [0.7, 0.3]
+weights: [0.5, 0.5]
+
+optimizer:
+  _target_: torch.optim.RAdam
+  _partial_: true
+  lr: 1e-05

@@ -1,0 +1,20 @@
+defaults:
+  - default.yaml
+
+accelerator: gpu
+devices: 2
+#devices: 4
+
+
+
+#(cformer_original_27Nov) [artemd@compute-0-3 DeepLearning_NGS]$ ls -lahtr logs/train/multiruns/2024-12-10_18-42-24/0/checkpoints/epoch_041.ckpt
+#-rw-r--r-- 1 artemd medicin1 124M Dec 11 12:23 logs/train/multiruns/2024-12-10_18-42-24/0/checkpoints/epoch_041.ckpt
+#(cformer_original_27Nov) [artemd@compute-0-3 DeepLearning_NGS]$ ls -lahtr logs/train/multiruns/2024-12-09_19-14-45/0/checkpoints/epoch_040.ckpt
+#-rw-r--r-- 1 artemd medicin1 124M Dec 10 12:31 logs/train/multiruns/2024-12-09_19-14-45/0/checkpoints/epoch_040.ckpt
+#(cformer_original_27Nov) [artemd@compute-0-3 DeepLearning_NGS]$ ls -lahtr logs/train/multiruns/2024-12-08_11-44-00/0/checkpoints/epoch_051.ckpt
+#-rw-r--r-- 1 artemd medicin1 124M Dec  9 17:27 logs/train/multiruns/2024-12-08_11-44-00/0/checkpoints/epoch_051.ckpt
+#(cformer_original_27Nov) [artemd@compute-0-3 DeepLearning_NGS]$ ls -lahtr logs/train/multiruns/2024-12-07_00-53-36/0/checkpoints/epoch_043.ckpt
+#-rw-r--r-- 1 artemd medicin1 124M Dec  8 06:39 logs/train/multiruns/2024-12-07_00-53-36/0/checkpoints/epoch_043.ckpt
+#(cformer_original_27Nov) [artemd@compute-0-3 DeepLearning_NGS]$ ls -lahtr logs/train/multiruns/2024-12-05_18-49-06/0/checkpoints/epoch_053.ckpt
+#-rw-r--r-- 1 artemd medicin1 124M Dec  6 20:21 logs/train/multiruns/2024-12-05_18-49-06/0/checkpoints/epoch_053.ckpt
+
