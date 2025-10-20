@@ -1,29 +1,38 @@
 _target_: src.models.qrnn_module.QRNNLitModule
 
-lr: 1e-3
+# Stabilized hyperparameters for initial training
+lr: 1e-4  # Lowered from 1e-3 for more stable training
 clip: 0.25
-alpha: 1
-beta: 1
+alpha: 1  # Activation regularization
+beta: 1  # Temporal activation regularization
 weight_decay: 1.2e-6
 batch_size: ${datamodule.batch_size}
 batch_size_of_sample: ${datamodule.batch_size_of_sample}
 
+# Class weights for imbalanced dataset (same as CFormer)
+weights: [0.5807, 0.5684, 1.0777, 0.5987, 1.6839, 12.2468, 4.0823]
+
 decoder:
-  _target_: src.models.components.model.ClassifierModel
-  nClasses: 5
+  _target_: torch.nn.Linear
+  in_features: 64  # Must match encoder's nhid
+  out_features: 7  # 7-class classification (Healthy + 6 cancer types)
 
 encoder:
   _target_: src.models.components.model.RNNModel
   rnn_type: QRNN
-  ntoken: 5
-  ninp: 32
-  nhid: 64
-  nlayers: 2
-  dropout: 0.65
-  dropouth: 0.65
-  dropouti: 0.65
-  dropoute: 0.65
-  wdrop: 0.65
-  tie_weights: true
-  batch_size_of_sample: ${datamodule.batch_size_of_sample}
-  seq_length: 100
+  ntoken: 7  # Vocabulary size must be max_index + 1 (data contains indices 0-6)
+  ninp: 32  # Embedding dimension
+  nhid: 64  # Hidden units per layer
+  nlayers: 2  # Number of QRNN layers
+  dropout: 0.3  # Reduced from 0.65 for easier initial learning
+  dropouth: 0.3
+  dropouti: 0.3
+  dropoute: 0.3
+  wdrop: 0.3  # Weight-drop for QRNN
+  tie_weights: false  # Disabled to ensure final hidden state has size nhid (64)
+
+# Learning rate scheduler for convergence
+scheduler:
+  _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+  _partial_: true
+  T_max: 25  # Should match trainer.max_epochs

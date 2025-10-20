@@ -128,12 +128,47 @@ def evaluate(cfg: DictConfig) -> Tuple[dict, dict]:
     test_predictions_path = Path(cfg.paths.output_dir) / "test_predictions.csv"
     if not test_predictions_path.exists():
         log.info("Starting testing!")
+        log.info(f"Test paths: {cfg.datamodule.test_paths_to_index_files}")
+        log.info(f"Cancer selection: {cfg.datamodule.cancer_selection}")
+        log.info(f"Fold settings: fold_mixing={cfg.datamodule.fold_mixing}, num_folds={cfg.datamodule.number_of_folds}, current_fold={cfg.datamodule.current_fold}")
+        log.info(f"CRITICAL: batch_size_of_sample={cfg.datamodule.batch_size_of_sample}")
+        log.info(f"CRITICAL: val_divide_fasta_by={cfg.datamodule.val_divide_fasta_by}")
+        log.info(f"CRITICAL: small_portion_sample={cfg.datamodule.small_portion_sample}")
+        
         datamodule.setup(stage="test")
+        
+        # Check the CSV that was saved
+        csv_path = Path(cfg.paths.output_dir) / f"fold_{cfg.datamodule.current_fold}_test.csv"
+        if csv_path.exists():
+            import pandas as pd
+            test_csv = pd.read_csv(csv_path)
+            log.info(f"Test CSV loaded with {len(test_csv)} patients")
+            if len(test_csv) > 0:
+                log.info(f"Cancer types in test CSV: {test_csv['phenotype'].value_counts().to_dict()}")
+        else:
+            log.warning(f"Test CSV not found at: {csv_path}")
+        
         dataloaders = datamodule.test_dataloader()
+        
+        # Check if dataloader is empty
+        log.info(f"Test dataloader has {len(dataloaders.dataset)} samples")
+        if len(dataloaders.dataset) == 0:
+            log.error("Test dataloader is empty! Check your datamodule configuration.")
+            log.error("This usually means: 1) Test data paths are wrong, 2) Cancer selection doesn't match test data, 3) Fold splitting removed all data")
+            raise ValueError("Test dataloader is empty")
+        
         test_metadata = dataloaders.dataset.fasta_data
-        # for predictions use trainer.predict(...)
+        
+        # Load checkpoint weights into model before predicting
+        # Don't pass both model and ckpt_path to avoid conflicts
+        log.info(f"Loading checkpoint from: {cfg.ckpt_path}")
+        checkpoint = torch.load(cfg.ckpt_path)
+        model.load_state_dict(checkpoint['state_dict'])
+        model.eval()
+        
+        # for predictions use trainer.predict(...) - pass model only, no ckpt_path
         predictions = trainer.predict(
-            model=model, dataloaders=dataloaders, ckpt_path=cfg.ckpt_path
+            model=model, dataloaders=dataloaders
         )
         #predictions = pd.concat(predictions)
         #predictions.reset_index(inplace=True, drop=True)

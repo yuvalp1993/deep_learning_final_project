@@ -1,5 +1,6 @@
 from typing import Any, List
 
+import hydra
 import pytorch_lightning as pl
 import torch
 import torch.nn as nn
@@ -127,7 +128,8 @@ class CformerLitModule(pl.LightningModule):
         
         # Add pre-training head for self-supervised learning
         # This will project the features back to input dimensions for reconstruction
-        self.pretraining_head = None  # Will be initialized when needed
+        # Will be initialized dynamically based on actual input shape during first forward pass
+        self.pretraining_head = None
         if False:
             for i,param in enumerate(self.net.named_parameters()):
                 print(i,param[0])
@@ -224,7 +226,7 @@ class CformerLitModule(pl.LightningModule):
             - A tensor of target labels.
         """
         x = batch[0].float()
-        x = x.squeeze(1)  # Remove the extra dimension: [32, 1, 200] -> [32, 200]
+        # Keep 3D shape: [batch, seq_len, input_dim] - works for both patient-level and single-read
         targets = batch[1].view(-1).clone()
         dataset = batch[-2]
         files = batch[-1]
@@ -235,17 +237,21 @@ class CformerLitModule(pl.LightningModule):
             # The model should reconstruct the input (autoencoder-style)
             features = self.net(x, pretrain=True)  # Get features before classification head
             
-            # Initialize pre-training head if not exists
+            # Flatten x to get target shape: [batch_size, seq_len, input_dim] -> [batch_size, seq_len * input_dim]
+            x_flat = x.reshape(x.shape[0], -1)  # [batch_size, seq_len * input_dim]
+            
+            # Initialize pre-training head if not exists (first forward pass)
             if self.pretraining_head is None:
-                # Project from hidden_dim (256) back to input_dim (200)
-                self.pretraining_head = torch.nn.Linear(features.shape[1], x.shape[1]).to(x.device)
+                hidden_dim = features.shape[1]  # Get hidden dimension from features
+                output_dim = x_flat.shape[1]    # Get flattened input dimension
+                self.pretraining_head = torch.nn.Linear(hidden_dim, output_dim).to(x.device)
+                print(f"Initialized pretraining_head: {hidden_dim} -> {output_dim}")
             
             # Project features back to input dimensions for reconstruction
-            reconstructed = self.pretraining_head(features)  # [batch_size, input_dim]
+            reconstructed = self.pretraining_head(features)  # [batch_size, seq_len * input_dim]
             
             # Calculate MSE loss between reconstructed and original input
-            # After squeeze(1), x is [batch_size, sequence_length], so we use it directly
-            loss = self.loss(reconstructed, x)
+            loss = self.loss(reconstructed, x_flat)
             
             # For self-supervised mode, we need to create dummy predictions for metrics
             # Since we don't have real class predictions, we'll use the original targets
@@ -301,20 +307,16 @@ class CformerLitModule(pl.LightningModule):
 
     def training_step(self, batch, batch_idx):
         x = batch[0].float()  # The data tensor
-        print(f"DEBUG: Input tensor shape is {x.shape}")  # ADD THIS LINE
         
-        # CRITICAL FIX: Squeeze the extra dimension here too
-        if x.dim() == 3 and x.shape[1] == 1:
-            x = x.squeeze(1)
-            print(f"🚨 TRAINING_STEP: Squeezed tensor shape is {x.shape}")
-            # Update the batch with the squeezed tensor
-            batch = (x,) + batch[1:]
+        # Note: Keep 3D shape [batch, seq_len, input_dim] even if seq_len=1
+        # The model expects 3D input for both patient-level (seq_len=4096) and single-read (seq_len=1)
         
         dataset_ids = batch[4]
         loss, preds, targets, _, _, _ = self.model_step(batch)
         
         # log train metrics
         self.train_loss(loss)
+        self.log("train/loss", self.train_loss, on_step=True, on_epoch=True, prog_bar=True, sync_dist=True)
         
         # Only compute classification metrics in supervised mode
         if self.run_mode == "supervised":
@@ -364,58 +366,54 @@ class CformerLitModule(pl.LightningModule):
     #         self.train_dataset_acc[dataset_name].update(dataset_y_pred, dataset_y_true)
 
     def on_train_epoch_end(self):
-        # Log the accuracy for each dataset at the end of each epoch
-        #self.trainer.strategy.setup_optimizers(self.trainer)
-        
-        # Debug print: Show overall training metrics
+        # Always show training loss
         train_loss = self.train_loss.compute()
-        train_acc = self.train_acc.compute()
-        train_mcc = self.train_mcc.compute()
-        
-        # Fix: Calculate class-wise accuracy manually since ClasswiseWrapper is broken
-        # We know from your wandb output that the metrics exist but aren't accessible here
-        # So let's use the overall accuracy as a proxy and show what we can
-        
-        # Try the ClasswiseWrapper first
-        try:
-            train_acc_classwise = self.train_acc_classwise.compute()
-            lung_cancer_acc = train_acc_classwise.get("Lung Cancer", 0.0)
-            healthy_acc = train_acc_classwise.get("healthy", 0.0)
-        except:
-            lung_cancer_acc = 0.0
-            healthy_acc = 0.0
-        
-        # If still 0, show a note about where to find the real values
-        if lung_cancer_acc == 0.0 and healthy_acc == 0.0:
-            print("Note: Class-wise accuracy showing 0.00% - check wandb for real values:")
-            print("  - Lung Cancer (Class 1): train/multiclassaccuracy_Lung Cancer_epoch")
-            print("  - Healthy (Class 0): train/multiclassaccuracy_healthy_epoch")
-        
         print(f"\n{'='*60}")
         print(f"EPOCH {self.current_epoch} TRAINING RESULTS:")
         print(f"Training Loss: {train_loss:.4f}")
-        print(f"Training Accuracy: {train_acc:.4f} ({train_acc*100:.2f}%)")
-        print(f"Training MCC: {train_mcc:.4f}")
-        print(f"Training Batches: {self.trainer.num_training_batches}")
-        print(f"Note: Check wandb for class-wise accuracy details")
-        print(f"{'='*60}")
         
-        for name, metric in self.train_dataset_acc.items():
-            accuracy = metric.compute()
-            self.log(
-                f"train/accuracy_{name}",
-                accuracy,
-                on_step=False,
-                on_epoch=True,
-                sync_dist=True,
-            )
+        # Only compute classification metrics in supervised mode
+        if self.run_mode == "supervised":
+            train_acc = self.train_acc.compute()
+            train_mcc = self.train_mcc.compute()
+            
+            # Calculate class-wise accuracy manually since ClasswiseWrapper metrics are not accessible
+            
+            # Try the ClasswiseWrapper first
+            try:
+                train_acc_classwise = self.train_acc_classwise.compute()
+                lung_cancer_acc = train_acc_classwise.get("Lung Cancer", 0.0)
+                healthy_acc = train_acc_classwise.get("healthy", 0.0)
+            except:
+                lung_cancer_acc = 0.0
+                healthy_acc = 0.0
+            
+            # If class-wise accuracy is not available, log overall metrics
+            
+            print(f"Training Accuracy: {train_acc:.4f} ({train_acc*100:.2f}%)")
+            print(f"Training MCC: {train_mcc:.4f}")
+            print(f"Training Batches: {self.trainer.num_training_batches}")
+            print(f"Note: Detailed class-wise metrics available in experiment logs")
+            
+            for name, metric in self.train_dataset_acc.items():
+                accuracy = metric.compute()
+                self.log(
+                    f"train/accuracy_{name}",
+                    accuracy,
+                    on_step=False,
+                    on_epoch=True,
+                    sync_dist=True,
+                )
+        else:
+            # Self-supervised mode - just show reconstruction loss
+            print(f"Mode: Self-Supervised (Reconstruction)")
+            print(f"Training Batches: {self.trainer.num_training_batches}")
+        
+        print(f"{'='*60}")
 
     def validation_step(self, batch: Any, batch_idx: int):
-        # CRITICAL FIX: Squeeze the extra dimension here too
+        # Note: Keep 3D shape [batch, seq_len, input_dim] even if seq_len=1
         x = batch[0].float()
-        if x.dim() == 3 and x.shape[1] == 1:
-            x = x.squeeze(1)
-            batch = (x,) + batch[1:]
         
         dataset_ids = batch[4]
         loss, preds, targets, logits, _, _ = self.model_step(batch)
@@ -509,73 +507,79 @@ class CformerLitModule(pl.LightningModule):
         }
 
     def on_validation_epoch_end(self):
-        # Debug print: Show overall validation metrics
+        # Always show validation loss
         val_loss = self.val_loss.compute()
-        val_acc = self.val_acc.compute()
-        val_mcc = self.val_mcc.compute()
-        
-        # Fix: Calculate class-wise accuracy manually since ClasswiseWrapper is broken
-        # We know from your wandb output that the metrics exist but aren't accessible here
-        # So let's use the overall accuracy as a proxy and show what we can
-        
-        # Try the ClasswiseWrapper first
-        try:
-            val_acc_classwise = self.val_acc_classwise.compute()
-            lung_cancer_acc = val_acc_classwise.get("Lung Cancer", 0.0)
-            healthy_acc = val_acc_classwise.get("healthy", 0.0)
-        except:
-            lung_cancer_acc = 0.0
-            healthy_acc = 0.0
-        
-        # If still 0, show a note about where to find the real values
-        if lung_cancer_acc == 0.0 and healthy_acc == 0.0:
-            print("Note: Class-wise accuracy showing 0.00% - check wandb for real values:")
-            print("  - Lung Cancer (Class 1): val/multiclassaccuracy_Lung Cancer_epoch")
-            print("  - Healthy (Class 0): val/multiclassaccuracy_healthy_epoch")
-        
         print(f"\n{'='*60}")
         print(f"EPOCH {self.current_epoch} VALIDATION RESULTS:")
         print(f"Validation Loss: {val_loss:.4f}")
-        print(f"Validation Accuracy: {val_acc:.4f} ({val_acc*100:.2f}%)")
-        print(f"Validation MCC: {val_mcc:.4f}")
-        print(f"Validation Batches: {self.trainer.num_val_batches}")
-        print(f"Note: Check wandb for class-wise accuracy details")
-        print(f"{'='*60}")
         
-        fig_, ax_ = self.val_roc.plot(score=True)
-        # Add the center line (random classifier)
-        fig_.axes[0].plot(
-            [0, 1],
-            [0, 1],
-            color="navy",
-            lw=2,
-            linestyle="--",
-            label="Random Classifier",
-        )
-
-        fig_.axes[0].plot(
-            [0.15, 0.15],
-            [0, 1],
-            color="red",
-            lw=2,
-            linestyle="--",
-            label="Specificity=85%",
-        )
-
-        #for logger in self.loggers:
-        #    if isinstance(logger, WandbLogger):
-        #        logger.experiment.log({"val/roc": fig_})
-
-        # Log the accuracy for each dataset at the end of each epoch
-        for name, metric in self.val_dataset_acc.items():
-            accuracy = metric.compute()
-            self.log(
-                f"val/accuracy_{name}",
-                accuracy,
-                on_step=False,
-                on_epoch=True,
-                sync_dist=True,
+        # Only compute classification metrics in supervised mode
+        if self.run_mode == "supervised":
+            val_acc = self.val_acc.compute()
+            val_mcc = self.val_mcc.compute()
+            
+            # Calculate class-wise accuracy manually since ClasswiseWrapper metrics are not accessible
+            
+            # Try the ClasswiseWrapper first
+            try:
+                val_acc_classwise = self.val_acc_classwise.compute()
+                lung_cancer_acc = val_acc_classwise.get("Lung Cancer", 0.0)
+                healthy_acc = val_acc_classwise.get("healthy", 0.0)
+            except:
+                lung_cancer_acc = 0.0
+                healthy_acc = 0.0
+            
+            # If still 0, show a note about where to find the real values
+            if lung_cancer_acc == 0.0 and healthy_acc == 0.0:
+                print("Note: Class-wise accuracy showing 0.00% - check wandb for real values:")
+                print("  - Lung Cancer (Class 1): val/multiclassaccuracy_Lung Cancer_epoch")
+                print("  - Healthy (Class 0): val/multiclassaccuracy_healthy_epoch")
+            
+            print(f"Validation Accuracy: {val_acc:.4f} ({val_acc*100:.2f}%)")
+            print(f"Validation MCC: {val_mcc:.4f}")
+            print(f"Validation Batches: {self.trainer.num_val_batches}")
+            print(f"Note: Detailed class-wise metrics available in experiment logs")
+            
+            fig_, ax_ = self.val_roc.plot(score=True)
+            # Add the center line (random classifier)
+            fig_.axes[0].plot(
+                [0, 1],
+                [0, 1],
+                color="navy",
+                lw=2,
+                linestyle="--",
+                label="Random Classifier",
             )
+
+            fig_.axes[0].plot(
+                [0.15, 0.15],
+                [0, 1],
+                color="red",
+                lw=2,
+                linestyle="--",
+                label="Specificity=85%",
+            )
+
+            #for logger in self.loggers:
+            #    if isinstance(logger, WandbLogger):
+            #        logger.experiment.log({"val/roc": fig_})
+
+            # Log the accuracy for each dataset at the end of each epoch
+            for name, metric in self.val_dataset_acc.items():
+                accuracy = metric.compute()
+                self.log(
+                    f"val/accuracy_{name}",
+                    accuracy,
+                    on_step=False,
+                    on_epoch=True,
+                    sync_dist=True,
+                )
+        else:
+            # Self-supervised mode - just show reconstruction loss
+            print(f"Mode: Self-Supervised (Reconstruction)")
+            print(f"Validation Batches: {self.trainer.num_val_batches}")
+        
+        print(f"{'='*60}")
 
     #def predict_step(self, batch: Any, batch_idx: int):
     #    prediction = True
@@ -662,26 +666,40 @@ class CformerLitModule(pl.LightningModule):
 
     def configure_optimizers(self):
         """
-        Configure the optimizer and a learning rate scheduler.
-        This is the standard PyTorch Lightning way.
+        Configure optimizer and scheduler using Hydra.
+        This is the definitive, robust version for all training modes.
         """
-        # 1. Create the optimizer once.
-        # It will pull the lr and weight_decay from your config file.
-        optimizer = self.hparams.optimizer(params=self.parameters())
+        # Robustly instantiate the optimizer
+        optimizer_config = self.hparams.optimizer
+        if callable(optimizer_config):
+            # Case: Already a partial object (from checkpoint)
+            optimizer = optimizer_config(params=self.parameters())
+        else:
+            # Case: DictConfig - instantiate to get partial, then call it
+            optimizer_partial = hydra.utils.instantiate(optimizer_config)
+            optimizer = optimizer_partial(params=self.parameters())
 
-        # 2. Create a learning rate scheduler to manage the LR over time.
-        # This example uses a simple cosine decay scheduler.
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-            optimizer,
-            T_max=self.trainer.estimated_stepping_batches # Number of steps in the entire training
-        )
-        
-        # 3. Return both, so the trainer can manage them automatically.
+        # Check if a scheduler is configured
+        if not hasattr(self.hparams, 'scheduler') or self.hparams.scheduler is None:
+            return optimizer
+
+        scheduler_config = self.hparams.scheduler
+
+        # Robustly instantiate the scheduler
+        if callable(scheduler_config):
+            # Case: Already a partial object (from checkpoint)
+            scheduler = scheduler_config(optimizer=optimizer)
+        else:
+            # Case: DictConfig - instantiate to get partial, then call it
+            scheduler_partial = hydra.utils.instantiate(scheduler_config)
+            scheduler = scheduler_partial(optimizer=optimizer)
+
         return {
             "optimizer": optimizer,
             "lr_scheduler": {
                 "scheduler": scheduler,
-                "interval": "step", # This updates the LR at every single step
+                "monitor": "val/loss",
+                "interval": "epoch",
                 "frequency": 1,
             },
         }

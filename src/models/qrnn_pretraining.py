@@ -12,13 +12,13 @@ from torchmetrics.classification import (
     AUROC,
 )
 
-# from src.models.components.utils import repackage_hidden  # Not needed for standard LSTM
+from src.models.components.utils import repackage_hidden  # Needed for QRNN
 
 
 class QRNNLitModule(LightningModule):
     """
     RNN Lightning Module for single-read classification.
-    Uses LSTM encoder (simpler alternative to QRNN).
+    Uses QRNN encoder with custom RNNModel.
     Designed to work with batch_size_of_sample=1 (single reads).
     """
 
@@ -35,6 +35,7 @@ class QRNNLitModule(LightningModule):
         weight_decay: float = 1e-6,
         batch_size: int = 32,
         batch_size_of_sample: int = 1,
+        weights: List[float] = None,
     ):
         super().__init__()
         
@@ -44,64 +45,64 @@ class QRNNLitModule(LightningModule):
         self.encoder = encoder
         self.decoder = decoder
 
-        # Loss function
-        self.criterion = torch.nn.CrossEntropyLoss()
+        # Loss function with optional class weights
+        if weights is not None:
+            weights_tensor = torch.tensor(weights, dtype=torch.float32)
+            self.criterion = torch.nn.CrossEntropyLoss(weight=weights_tensor)
+        else:
+            self.criterion = torch.nn.CrossEntropyLoss()
 
-        # Metrics for binary classification
-        self.train_acc = Accuracy(task="multiclass", num_classes=2)
-        self.val_acc = Accuracy(task="multiclass", num_classes=2)
-        self.test_acc = Accuracy(task="multiclass", num_classes=2)
+        # Metrics for 7-class classification (to match CFormer)
+        self.train_acc = Accuracy(task="multiclass", num_classes=7)
+        self.val_acc = Accuracy(task="multiclass", num_classes=7)
+        self.test_acc = Accuracy(task="multiclass", num_classes=7)
         
-        self.train_mcc = MatthewsCorrCoef(task="multiclass", num_classes=2)
-        self.val_mcc = MatthewsCorrCoef(task="multiclass", num_classes=2)
-        self.test_mcc = MatthewsCorrCoef(task="multiclass", num_classes=2)
+        self.train_mcc = MatthewsCorrCoef(task="multiclass", num_classes=7)
+        self.val_mcc = MatthewsCorrCoef(task="multiclass", num_classes=7)
+        self.test_mcc = MatthewsCorrCoef(task="multiclass", num_classes=7)
         
         self.train_acc_classwise = ClasswiseWrapper(
-            Accuracy(task="multiclass", num_classes=2, average=None),
-            labels=["healthy", "lung_cancer"],
+            Accuracy(task="multiclass", num_classes=7, average=None),
+            labels=["Healthy", "Breast Cancer", "Colorectal Cancer", "Lung Cancer", "Ovarian Cancer", "Pancreatic Cancer", "Renal Cancer"],
         )
         self.val_acc_classwise = ClasswiseWrapper(
-            Accuracy(task="multiclass", num_classes=2, average=None),
-            labels=["healthy", "lung_cancer"],
+            Accuracy(task="multiclass", num_classes=7, average=None),
+            labels=["Healthy", "Breast Cancer", "Colorectal Cancer", "Lung Cancer", "Ovarian Cancer", "Pancreatic Cancer", "Renal Cancer"],
         )
         
         self.val_precision_classwise = ClasswiseWrapper(
-            Precision(task="multiclass", num_classes=2, average=None),
-            labels=["healthy", "lung_cancer"],
+            Precision(task="multiclass", num_classes=7, average=None),
+            labels=["Healthy", "Breast Cancer", "Colorectal Cancer", "Lung Cancer", "Ovarian Cancer", "Pancreatic Cancer", "Renal Cancer"],
         )
         self.val_recall_classwise = ClasswiseWrapper(
-            Recall(task="multiclass", num_classes=2, average=None),
-            labels=["healthy", "lung_cancer"],
+            Recall(task="multiclass", num_classes=7, average=None),
+            labels=["Healthy", "Breast Cancer", "Colorectal Cancer", "Lung Cancer", "Ovarian Cancer", "Pancreatic Cancer", "Renal Cancer"],
         )
         self.val_f1_classwise = ClasswiseWrapper(
-            F1Score(task="multiclass", num_classes=2, average=None),
-            labels=["healthy", "lung_cancer"],
+            F1Score(task="multiclass", num_classes=7, average=None),
+            labels=["Healthy", "Breast Cancer", "Colorectal Cancer", "Lung Cancer", "Ovarian Cancer", "Pancreatic Cancer", "Renal Cancer"],
         )
         
-        self.val_roc = MulticlassROC(num_classes=2)
-        self.val_auroc = AUROC(task="multiclass", num_classes=2)
-        self.test_roc = MulticlassROC(num_classes=2)
-        self.test_auroc = AUROC(task="multiclass", num_classes=2)
+        self.val_roc = MulticlassROC(num_classes=7)
+        self.val_auroc = AUROC(task="multiclass", num_classes=7)
+        self.test_roc = MulticlassROC(num_classes=7)
+        self.test_auroc = AUROC(task="multiclass", num_classes=7)
 
         # Loss tracking
         self.train_loss = MeanMetric()
         self.val_loss = MeanMetric()
         self.test_loss = MeanMetric()
 
-    @property
-    def automatic_optimization(self):
-        return False
+    # Using automatic optimization (cleaner and more standard)
 
     def on_train_start(self):
-        """Initialize hidden state for LSTM."""
-        # LSTM hidden state will be initialized in forward pass
-        pass
+        """Initialize hidden state for QRNN."""
+        # Reset QRNN hidden states
+        if hasattr(self.encoder, 'reset'):
+            self.encoder.reset()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Forward pass through the model."""
-        # Convert integer input to float32 for LSTM
-        x = x.float()
-        
         # x shape: [batch_size, batch_size_of_sample, seq_len]
         # For single-read classification: [batch_size, 1, seq_len]
         batch_size, num_reads, seq_len = x.shape
@@ -109,16 +110,35 @@ class QRNNLitModule(LightningModule):
         # Reshape to process all reads: [batch_size * num_reads, seq_len]
         x_reshaped = x.view(batch_size * num_reads, seq_len)
         
-        # Reshape for LSTM: [batch_size * num_reads, seq_len] -> [seq_len, batch_size * num_reads, 1]
-        # We need to add a feature dimension since LSTM expects [seq_len, batch, features]
-        data = x_reshaped.unsqueeze(-1).transpose(0, 1)  # [seq_len, batch_size * num_reads, 1]
+        # Transpose for RNN: [seq_len, batch_size * num_reads]
+        data = x_reshaped.transpose(0, 1)  # [seq_len, batch_size * num_reads]
         
-        # Forward through LSTM encoder
-        lstm_out, (hidden, cell) = self.encoder(data)
+        # Initialize hidden state for QRNN
+        bsz = batch_size * num_reads
+        hidden = self.encoder.init_hidden(bsz)
+        
+        # Forward through QRNN encoder
+        # Returns: result, hidden1, raw_outputs, outputs, output
+        result, hidden, raw_outputs, outputs, output = self.encoder(
+            input=data, 
+            hidden=hidden,
+            return_h=True,
+            batch_size_of_sample=self.hparams.batch_size_of_sample,
+            classification=True
+        )
         
         # Use the last hidden state for classification
-        # hidden shape: [num_layers, batch_size * num_reads, hidden_size]
-        last_hidden = hidden[-1]  # [batch_size * num_reads, hidden_size]
+        # For QRNN, hidden is a list of hidden states per layer
+        if isinstance(hidden, list):
+            # Get last layer's hidden state
+            last_hidden = hidden[-1]
+            if isinstance(last_hidden, tuple):  # LSTM-style (h, c)
+                last_hidden = last_hidden[0]
+            # Transpose if needed: [1, batch, hidden] -> [batch, hidden]
+            if last_hidden.dim() == 3:
+                last_hidden = last_hidden.squeeze(0)
+        else:
+            last_hidden = hidden
         
         # Forward through decoder (linear layer)
         logits = self.decoder(last_hidden)
@@ -134,21 +154,8 @@ class QRNNLitModule(LightningModule):
         # y shape: [batch_size, 1] -> flatten to [batch_size]
         targets = y.view(-1).clone()
         
-        # Convert to binary classification (0=healthy, 1=any cancer)
-        targets[targets != 0] = 1
-        
-        # Loss
+        # Loss (7-class classification)
         loss = self.criterion(logits, targets)
-        
-        # Gradient clipping
-        if self.hparams.clip:
-            torch.nn.utils.clip_grad_norm_(self.parameters(), self.hparams.clip)
-        
-        # Manual optimization
-        optimizer = self.optimizers()
-        optimizer.zero_grad()
-        self.manual_backward(loss)
-        optimizer.step()
         
         # Metrics
         preds = torch.argmax(logits, dim=1)
@@ -158,11 +165,11 @@ class QRNNLitModule(LightningModule):
         self.train_acc_classwise(preds, targets)
         
         # Logging
-        self.log("train/loss", self.train_loss, sync_dist=True)
+        self.log("train/loss", self.train_loss, on_step=True, on_epoch=True, prog_bar=True, sync_dist=True)
         self.log("train/acc", self.train_acc, on_step=True, on_epoch=True, sync_dist=True)
         self.log("train/mcc", self.train_mcc, on_step=False, on_epoch=True, sync_dist=True)
         
-        return {"loss": loss, "preds": preds, "targets": targets}
+        return loss  # Automatic optimization requires returning loss
 
     def validation_step(self, batch: Any, batch_idx: int):
         """Validation step."""
@@ -171,9 +178,8 @@ class QRNNLitModule(LightningModule):
         # Forward pass
         logits = self.forward(x)
         targets = y.view(-1).clone()
-        targets[targets != 0] = 1
         
-        # Loss
+        # Loss (7-class classification)
         loss = self.criterion(logits, targets)
         
         # Metrics
@@ -202,9 +208,8 @@ class QRNNLitModule(LightningModule):
         # Forward pass
         logits = self.forward(x)
         targets = y.view(-1).clone()
-        targets[targets != 0] = 1
         
-        # Loss
+        # Loss (7-class classification)
         loss = self.criterion(logits, targets)
         
         # Metrics
@@ -221,21 +226,48 @@ class QRNNLitModule(LightningModule):
         return {"loss": loss, "preds": preds, "targets": targets}
 
     def configure_optimizers(self):
-        """Configure optimizer and scheduler."""
-        # Create the optimizer with the model parameters
-        # self.hparams.optimizer is a partial function, so we call it with params
-        optimizer = self.hparams.optimizer(params=self.parameters())
+        """
+        Configure optimizer and scheduler using Hydra.
+        This is the definitive, robust version for all training modes.
+        """
+        import hydra
         
-        if hasattr(self.hparams, 'scheduler') and self.hparams.scheduler is not None:
-            scheduler = self.hparams.scheduler(optimizer=optimizer)
-            return {
-                "optimizer": optimizer,
-                "lr_scheduler": {
-                    "scheduler": scheduler,
-                    "monitor": "val/loss",
-                    "interval": "epoch",
-                    "frequency": 1,
-                },
-            }
-        
-        return {"optimizer": optimizer}
+        # Robustly instantiate the optimizer
+        optimizer_config = self.hparams.optimizer
+        if callable(optimizer_config):
+            # Case: Already a partial object (from checkpoint)
+            optimizer = optimizer_config(params=self.parameters())
+        else:
+            # Case: DictConfig - instantiate to get partial, then call it
+            optimizer_partial = hydra.utils.instantiate(optimizer_config)
+            optimizer = optimizer_partial(params=self.parameters())
+
+        # Check if a scheduler is configured
+        if not hasattr(self.hparams, 'scheduler') or self.hparams.scheduler is None:
+            return optimizer
+
+        scheduler_config = self.hparams.scheduler
+
+        # Robustly instantiate the scheduler
+        if callable(scheduler_config):
+            # Case: Already a partial object (from checkpoint)
+            scheduler = scheduler_config(optimizer=optimizer)
+        else:
+            # Case: DictConfig - instantiate to get partial, then call it
+            scheduler_partial = hydra.utils.instantiate(scheduler_config)
+            scheduler = scheduler_partial(optimizer=optimizer)
+
+        return {
+            "optimizer": optimizer,
+            "lr_scheduler": {
+                "scheduler": scheduler,
+                "monitor": "val/loss",
+                "interval": "epoch",
+                "frequency": 1,
+            },
+        }
+    
+    def on_before_optimizer_step(self, optimizer):
+        """Gradient clipping before optimizer step (for automatic optimization)."""
+        if self.hparams.clip:
+            torch.nn.utils.clip_grad_norm_(self.parameters(), self.hparams.clip)

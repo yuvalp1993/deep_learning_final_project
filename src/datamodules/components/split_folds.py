@@ -40,6 +40,12 @@ def extract_fold(data, dataset_part, fold, num_of_folds):
     # fold_mixing, number_of_folds, current_fold
     # Set your desired number of folds
     k = num_of_folds
+    
+    # Special case: if num_of_folds=1, return ALL data (no splitting)
+    # This is used for evaluation on full test set
+    if k == 1:
+        log.info("No fold splitting (num_of_folds=1), returning all data")
+        return data
 
     # Set the fold number you want to use
     fold_number = fold

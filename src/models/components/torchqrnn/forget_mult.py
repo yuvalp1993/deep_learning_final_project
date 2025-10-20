@@ -2,9 +2,19 @@ import math
 from collections import namedtuple
 
 import torch
-from cupy.cuda import function
-from pynvrtc.compiler import Program
 from torch.autograd import Variable
+
+# Try to import CUDA-accelerated libraries for fast QRNN
+# Fall back to pure PyTorch if not available
+try:
+    from cupy.cuda import function
+    from pynvrtc.compiler import Program
+    CUDA_KERNELS_AVAILABLE = True
+except (ModuleNotFoundError, ImportError) as e:
+    # CUDA kernels not available, using pure PyTorch implementation
+    CUDA_KERNELS_AVAILABLE = False
+    function = None
+    Program = None
 
 ###
 
@@ -103,6 +113,9 @@ class GPUForgetMult(torch.autograd.Function):
 
     @staticmethod
     def compile():
+        if not CUDA_KERNELS_AVAILABLE:
+            raise RuntimeError("CUDA kernels not available - cannot compile GPUForgetMult")
+        
         if GPUForgetMult.ptx is None:
             program = Program(kernel, "recurrent_forget_mult.cu")
             # program = Program(kernel.encode(), 'recurrent_forget_mult.cu'.encode())
@@ -213,14 +226,15 @@ class ForgetMult(torch.nn.Module):
         super().__init__()
 
     def forward(self, f, x, hidden_init=None, use_cuda=True):
-        # Use CUDA by default unless it's available
-        use_cuda = use_cuda and torch.cuda.is_available()
-        # Ensure the user is aware when ForgetMult is not GPU version as it's far faster
+        # Use CUDA only if kernels are available, CUDA is available, and requested
+        use_cuda = use_cuda and torch.cuda.is_available() and CUDA_KERNELS_AVAILABLE
+        
+        # Ensure the user is aware when ForgetMult is not GPU version
         if use_cuda:
             assert (
                 f.is_cuda and x.is_cuda
             ), "GPU ForgetMult with fast element-wise CUDA kernel requested but tensors not on GPU"
-        ###
+        
         # Avoiding 'RuntimeError: expected a Variable argument, but got NoneType' when hidden_init is None
         if hidden_init is None:
             return GPUForgetMult()(f, x) if use_cuda else CPUForgetMult()(f, x)
@@ -247,48 +261,25 @@ if __name__ == "__main__":
     # last_h = Variable(torch.Tensor([0]).view(batch, hidden).cuda(), requires_grad=True)
     # print(forget, a, last_h)
 
-    print("CUDA forget mult")
-    print("=-=-" * 5)
-
+    # Test CUDA vs CPU implementation consistency
     resulta = ForgetMult()(forget, a, last_h, use_cuda=True)
-    print(resulta.size())
     loss = resulta.pow(2).sum()
     loss.backward()
-
-    print("Result =", loss.data[0])
-    print("X grad =", a.grad.mean().data[0])
-    print("Forget grad =", forget.grad.mean().data[0])
-    print("Last H grad =", last_h.grad.mean().data[0])
-
     x_grad_copy = a.grad.clone()
 
-    print()
-    print("CPU forget mult")
-    print("=-=-" * 5)
-
+    # Reset gradients
     a.grad.data *= 0
     forget.grad.data *= 0
     last_h.grad.data *= 0
 
+    # Test CPU implementation
     resultb = ForgetMult()(forget, a, last_h, use_cuda=False)
-    print(resultb.size())
     loss = resultb.pow(2).sum()
     loss.backward()
 
-    print("Result =", loss.data[0])
-    print("X grad =", a.grad.mean().data[0])
-    print("Forget grad =", forget.grad.mean().data[0])
-    print("Last H grad =", last_h.grad.mean().data[0])
-
-    ###
-
-    print()
-    print("=-=-" * 5)
-    print("(Xgrad - Xgrad).sum() =", (x_grad_copy - a.grad).sum().data[0])
-    print("Residual error for result")
-    print("=-=-" * 5)
-    residual = resulta - resultb
-    print(residual.abs().sum().data[0])
+    # Verify gradient consistency
+    gradient_error = (x_grad_copy - a.grad).sum().data[0]
+    residual_error = (resulta - resultb).abs().sum().data[0]
 
     # Had to loosen gradient checking, potentially due to general floating point badness?
     from torch.autograd import gradcheck

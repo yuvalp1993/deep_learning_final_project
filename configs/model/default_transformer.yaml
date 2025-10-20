@@ -15,26 +15,25 @@ net:
   nhead: 8
   num_classes: 7
   num_layers: 4
+  dropout: 0.5  # Default dropout rate (can be overridden via command line)
 # weights: [0.7, 0.3]
 #weights: [0.5, 0.5]
-weights: [0.2348, 0.4877, 0.5049, 0.6076, 0.7632, 1.7479, 2.6540]
+weights: [0.5807, 0.5684, 1.0777, 0.5987, 1.6839, 12.2468, 4.0823]
 
 # Main experimental mode switch
-run_mode: "self_supervised"  # Options: "supervised", "self_supervised"
+run_mode: "supervised"  # Options: "supervised", "self_supervised"
 
 # Loss function selection (only used in supervised mode)
-loss_function: "focal_loss"  # Options: "cross_entropy", "focal_loss"
+loss_function: "cross_entropy"  # Options: "cross_entropy", "focal_loss"
 
 optimizer:
-  #_target_: torch.optim.NAdam
   _target_: torch.optim.AdamW
   _partial_: true
   lr: 1e-04
   weight_decay: 0.1
 
-# scheduler:
-#   _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
-#   _partial_: true
-#   mode: min
-#   factor: 0.1
-#   patience: 10
+# Learning rate scheduler for stable convergence
+scheduler:
+  _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+  _partial_: true
+  T_max: 30  # Default value, should match trainer.max_epochs

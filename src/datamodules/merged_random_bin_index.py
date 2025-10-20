@@ -253,6 +253,12 @@ class MergedRandomBinIndexDataModule(LightningDataModule):
                 / f"fold_{self.hparams.current_fold}_test.csv"
             )
 
+            
+            # CRITICAL: Create file_path column for BinaryIndexFilesDataset
+            test_df["file_path"] = test_df.apply(
+                lambda row: str(Path(row["dataset_path"]) / row["FILE_NAME"]), axis=1
+            )
+            
             self.data_test = BinaryIndexFilesDataset(
                 df=test_df,
                 batch_size_of_sample=self.hparams.batch_size_of_sample,
@@ -264,6 +270,8 @@ class MergedRandomBinIndexDataModule(LightningDataModule):
                 load_shuffled=self.hparams.load_shuffled,
                 loading_format=self.hparams.loading_format,
             )
+            
+            log.info(f"Test dataset created with {len(self.data_test)} total samples")
 
     def set_phase(self, phase: dict):
         if hasattr(self.data_train, "set_dataset_part"):

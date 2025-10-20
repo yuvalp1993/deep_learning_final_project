@@ -2,7 +2,8 @@ defaults:
   - default.yaml
 
 accelerator: gpu
-devices: 2
+devices: 1  # Use 1 GPU for single-GPU training
+#devices: 2
 #devices: 4
 
 

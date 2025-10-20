@@ -68,7 +68,34 @@ def train(cfg: DictConfig) -> Tuple[dict, dict]:
     datamodule: LightningDataModule = hydra.utils.instantiate(cfg.datamodule)
 
     log.info(f"Instantiating model <{cfg.model._target_}>")
-    model: LightningModule = hydra.utils.instantiate(cfg.model)
+    # Handle checkpoint loading for fine-tuning
+    if cfg.get("ckpt_path"):
+        log.info(f"Checkpoint path provided: {cfg.ckpt_path}")
+        # Import the model class dynamically
+        import importlib
+        module_path, class_name = cfg.model._target_.rsplit(".", 1)
+        module = importlib.import_module(module_path)
+        model_class = getattr(module, class_name)
+        
+        # Load from checkpoint - this loads the model weights AND applies new hyperparameters
+        # New trainer will start from epoch 0 (fine-tuning mode)
+        # Create a dictionary of hyperparameter overrides, EXCLUDING the network architecture
+        # (net, encoder, decoder) which should be loaded from the checkpoint with trained weights
+        hparams_overrides = {
+            key: val for key, val in cfg.model.items() 
+            if key.lower() not in ["net", "encoder", "decoder", "_target_"]
+        }
+        
+        model: LightningModule = model_class.load_from_checkpoint(
+            cfg.ckpt_path,
+            strict=False,  # Allow loading even if some parameters changed (e.g., switching modes)
+            **hparams_overrides  # Override ONLY hyperparameters, preserve loaded network
+        )
+        log.info("✅ Loaded model weights from checkpoint with NEW hyperparameters. Training will start from Epoch 0 (fine-tuning mode)")
+    else:
+        # No checkpoint - instantiate from scratch
+        model: LightningModule = hydra.utils.instantiate(cfg.model)
+        log.info("✅ Model instantiated from scratch")
 
     log.info("Instantiating callbacks...")
     callbacks: List[Callback] = utils.instantiate_callbacks(cfg.get("callbacks"))
@@ -97,7 +124,9 @@ def train(cfg: DictConfig) -> Tuple[dict, dict]:
 
     if cfg.get("train"):
         log.info("Starting training!")
-        trainer.fit(model=model, datamodule=datamodule, ckpt_path=cfg.get("ckpt_path"))
+        # Don't pass ckpt_path - model weights already loaded above if needed
+        # This ensures training always starts from Epoch 0 (fine-tuning mode)
+        trainer.fit(model=model, datamodule=datamodule)
 
     train_metrics = trainer.callback_metrics
 

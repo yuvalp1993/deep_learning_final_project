@@ -1,12 +1,17 @@
+# configs/datamodule/merged_random_bin_index.yaml
+# Main datamodule configuration
+
 _target_: src.datamodules.merged_random_bin_index.MergedRandomBinIndexDataModule
 
-#batch_size: 28
-batch_size: 32
-batch_size_of_sample: 1
-#batch_size: 20
-#batch_size_of_sample: 512
+# ===========================================================================
+# Batch Configuration
+# ===========================================================================
+batch_size: 32  # Number of patients (or reads for single-read mode)
+batch_size_of_sample: 4096  # Number of reads per patient (1 for single-read mode)
 
-#Length of a single read for a paired read index file
+# ===========================================================================
+# Data Loading Configuration
+# ===========================================================================
 single_read_length: 100
 
 # Shuffled option: if True loads 4096 random items from shuffled files, 
@@ -39,7 +44,9 @@ current_fold: 1
 per_patient_split: True
 train_fraction: 0.8
 
-# Cancer selection
+# ===========================================================================
+# Cancer Type Selection
+# ===========================================================================
 # If cancer_selection is None, loads all cancers, 
 # if a specific cancer is selected, loads only datasets with this cancer and only healthy + selected cancer samples
 #
@@ -49,14 +56,16 @@ train_fraction: 0.8
 # "Ovarian Cancer":     4 datasets 3601, 5339, 6132, 4939      with datasets fold_mixing current fold: 1-4
 # "Pancreatic Cancer":  2 datasets 5339, 6132                  with datasets fold_mixing current fold: 1-2
 # "Renal Cancer":       1 dataset 6132                         with datasets fold_mixing current fold: 1
-cancer_selection: 
-    - "Breast Cancer"
-    - "Colorectal Cancer"
-    - "Lung Cancer"
-    - "Ovarian Cancer"
-    - "Pancreatic Cancer"
-    - "Renal Cancer"
 
+cancer_selection: 
+  - "Breast Cancer"
+  - "Colorectal Cancer"
+  - "Lung Cancer"
+  - "Ovarian Cancer"
+  - "Pancreatic Cancer"
+  - "Renal Cancer"
+
+# Phenotype mapping (for reference):
 # phenotype = {
 #     "Healthy": 0,
 #     "Breast Cancer": 1,
@@ -67,91 +76,68 @@ cancer_selection:
 #     "Renal Cancer": 6,
 # }
 
+# ===========================================================================
+# System Configuration
+# ===========================================================================
 num_workers: 16
-#num_workers: 0
 pin_memory: True
+
+# ===========================================================================
+# Training Paths (All available datasets - excludes test sets 5339 and 6132)
+# ===========================================================================
 train_paths_to_index_files: [
-     # HGSOC: 118 (mapped to Ovarian Cancer)
     /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001004939/5Mil_new_index_files_scratch,
-     # Healthy: 262 vs Cancer: 276 -- Ovarian Cancer: 28, Pancreatic Cancer: 35, Breast Cancer: 54, Colorectal Cancer: 27, Lung Cancer: 79, Other Cancers: 53 
-    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001005339/5Mil_new_index_files_scratch,
-     # Healthy: 70 vs Cancer: 222 -- cholangiocarcinoma: Breast: 42, Colorectal: 3, Renal: 33, colorectal: 18, Lung: 8, pancreatic: 7, Ovarian: 11, Other Cancers: 86 
-    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006132/5Mil_new_index_files_scratch,
-     # Healthy: 44 vs Cancer: 548 + unkown: 10 -- Breast: 155, Colorectal: 3, Renal: 33, colorectal: 122, Lung: 191, Ovarian: 80
     /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001003601/5Mil_new_index_files_scratch,
-     # Healthy: 12 vs Cancer: 10 -- Breast: 10 
     /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001000001/5Mil_new_index_files_scratch,
-     # Healthy: 40 vs Cancer: 130 -- Lung: 130  
     /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006237/5Mil_new_index_files_scratch,
-     # Healthy: 20 vs Cancer: 11 -- Pancreatic: 11
     /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00000000002/5Mil_new_index_files_scratch,
-     # Healthy: 28 vs cancer: 28 -- Lung: 28 
-    #/data3/artemd/data/illumina/public/cancer_plasma/EGAD00000000099/5Mil_new_index_files/,
-     # Healthy: 128 vs Cancer 78 -- Breast: 72, Lung: 6 -- Not sure if mapped to healthy vs cancer
+    /data3/artemd/data/illumina/public/cancer_plasma/EGAD00000000099/5Mil_new_index_files/,
     /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD50000000602/5Mil_new_index_files_scratch,
-     # Healthy: 11 vs Cancer: 12 -- Breast: 12 -- Not sure if mapped to healthy vs cancer
     /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00000000003/5Mil_new_index_files_scratch,
 ]
 
 train_paths_to_meta_folder: [
     /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001004939/delimited_maps/,
-    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001005339/delimited_maps/,
-    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001006132/delimited_maps/,
     /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001003601/delimited_maps/,
     /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000001/delimited_maps/,
     /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001006237/delimited_maps/,
     /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000002/delimited_maps/,
-    #/groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000099/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000099/delimited_maps/,
     /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD50000000602/delimited_maps/,
     /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000003/delimited_maps/,
 ]
-val_paths_to_index_files: [
-  /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001005339/5Mil_new_index_files_scratch,
-  # /media/storage/ilya/data/EGAD00001003601/shuffled_indexed_scratch/,
-  #/media/storage/ilya/data/EGAD00001006132/shuffled_indexed_scratch/,
-  # /media/storage/ilya/data/EGAD00001005339/shuffled_indexed_scratch,
-  # /media/storage/ilya/data/EGAD00001000001/downsampled_10Mil_Reads_shuffled_indexed_scratch
-]
 
-val_paths_to_meta_folder: [
-  /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001005339/delimited_maps/,
-  # /media/storage/ilya/data/EGAD00001003601/delimited_maps/,
-  #/media/storage/ilya/data/EGAD00001006132/delimited_maps/,
-  # /media/storage/ilya/data/EGAD00001005339/delimited_maps/,
-  # /media/storage/ilya/data/EGAD00001000001/delimited_maps/
-]
+# ===========================================================================
+# Validation Paths (Not used if per_patient_split=True)
+# ===========================================================================
+val_paths_to_index_files: []
+val_paths_to_meta_folder: []
 
+# ===========================================================================
+# Test Paths (PROTECTED - Never used for training)
+# ===========================================================================
+# Dataset 5339: Large, balanced (Healthy: 262, Cancer: 276)
+# Dataset 6132: Imbalanced, rare cancers (Healthy: 70, Cancer: 222)
 test_paths_to_index_files: [
-    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001004939/5Mil_new_index_files_scratch,
-    #/groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001005339/5Mil_new_index_files_scratch,
-    #/groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006132/5Mil_new_index_files_scratch,
-    #/groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001003601/5Mil_new_index_files_scratch,
-    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001000001/5Mil_new_index_files_scratch,
-    #/groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006237/5Mil_new_index_files_scratch,
-    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00000000002/5Mil_new_index_files_scratch,
-    #/groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD50000000602/5Mil_new_index_files_scratch,
-    #/groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00000000003/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001005339/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006132/5Mil_new_index_files_scratch,
 ]
 
 test_paths_to_meta_folder: [
-    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001004939/delimited_maps/,
-    #/groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001005339/delimited_maps/,
-    #/groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001006132/delimited_maps/,
-    #/groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001003601/delimited_maps/,
-    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000001/delimited_maps/,
-    #/groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001006237/delimited_maps/,
-    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000002/delimited_maps/,
-    #/groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD50000000602/delimited_maps/,
-    #/groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000003/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001005339/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001006132/delimited_maps/,
 ]
 
-
-small_portion_sample: true
-#small_portion_sample: false
-train_divide_fasta_by: 20000
-val_divide_fasta_by:   20000 #2000000 #80000
+# ===========================================================================
+# Data Sampling Configuration
+# ===========================================================================
+small_portion_sample: true  # For debugging - limits data loading
+train_divide_fasta_by: 20000  # Adjust for smoke tests vs full runs
+val_divide_fasta_by: 20000
 
 output_dir: ${paths.output_dir}
 
+# ===========================================================================
 # Data Augmentation
-reverse_complement_augmentation: true  # Enable reverse-complement augmentation
+# ===========================================================================
+reverse_complement_augmentation: true  # Enable reverse-complement augmentation (doubles effective training data)

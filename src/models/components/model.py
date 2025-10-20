@@ -168,7 +168,7 @@ class RNNModel(nn.Module):
 class ClassifierModel(nn.Module):
     def __init__(
         self,
-        nClasses=2,
+        nClasses: int = 7,
     ):
         super().__init__()
 

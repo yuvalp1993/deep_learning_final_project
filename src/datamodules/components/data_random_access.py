@@ -129,6 +129,11 @@ class BinaryIndexFilesDataset(Dataset):
 
     def extract_num_of_reads(self, file):
         binary_file_path = file
+        
+        # Check if file exists
+        if not Path(binary_file_path).exists():
+            return 0
+            
         binary_file_size = Path(binary_file_path).stat().st_size
         # Updates reads amount in file
         divide_factor = self.num_of_portions if self.small_portion_sample else 1
@@ -138,15 +143,18 @@ class BinaryIndexFilesDataset(Dataset):
             or self.loading_format == "Nuc+Qual"
             or self.loading_format == "Qual"
         ):
-            num_of_available_batch_reads = (
-                int(binary_file_size / (self.read_size * divide_factor))
-                - self.batch_size_of_sample
-            )
+            total_reads_in_file = int(binary_file_size / (self.read_size * divide_factor))
+            num_of_available_batch_reads = total_reads_in_file - self.batch_size_of_sample
         elif self.loading_format == "annotations":
-            num_of_available_batch_reads = (
-                int(binary_file_size / (self.read_annotation_size * divide_factor))
-                - self.batch_size_of_sample
-            )
+            total_reads_in_file = int(binary_file_size / (self.read_annotation_size * divide_factor))
+            num_of_available_batch_reads = total_reads_in_file - self.batch_size_of_sample
+        
+        # Debug first few files
+        if not hasattr(self, '_debug_count'):
+            self._debug_count = 0
+        if self._debug_count < 3:
+            self._debug_count += 1
+        
         if num_of_available_batch_reads < 0:
             return 0
         return num_of_available_batch_reads
