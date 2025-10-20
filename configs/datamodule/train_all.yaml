@@ -1,0 +1,71 @@
+# configs/datamodule/train_all.yaml
+# ALL AVAILABLE DATASETS (8 datasets - excludes test sets 5339 and 6132)
+# Use for: Run 2, Run 3A (self-supervised), Run 4A (supervised single-read)
+
+_target_: src.datamodules.merged_random_bin_index.MergedRandomBinIndexDataModule
+
+batch_size: 32
+batch_size_of_sample: 4096
+
+single_read_length: 100
+load_shuffled: True
+loading_format: "Nuc"
+
+fold_mixing: "samples"
+number_of_folds: 5
+current_fold: 1
+per_patient_split: True
+train_fraction: 0.8
+
+cancer_selection: 
+  - "Breast Cancer"
+  - "Colorectal Cancer"
+  - "Lung Cancer"
+  - "Ovarian Cancer"
+  - "Pancreatic Cancer"
+  - "Renal Cancer"
+
+num_workers: 16
+pin_memory: True
+small_portion_sample: true
+train_divide_fasta_by: 20000
+val_divide_fasta_by: 20000
+output_dir: ${paths.output_dir}
+reverse_complement_augmentation: true
+
+# Training Paths - ALL 8 DATASETS
+train_paths_to_index_files: [
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001004939/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001003601/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001000001/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006237/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00000000002/5Mil_new_index_files_scratch,
+    /data3/artemd/data/illumina/public/cancer_plasma/EGAD00000000099/5Mil_new_index_files/,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD50000000602/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00000000003/5Mil_new_index_files_scratch,
+]
+
+train_paths_to_meta_folder: [
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001004939/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001003601/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000001/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001006237/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000002/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000099/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD50000000602/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001000003/delimited_maps/,
+]
+
+val_paths_to_index_files: []
+val_paths_to_meta_folder: []
+
+# Protected Test Sets
+test_paths_to_index_files: [
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001005339/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006132/5Mil_new_index_files_scratch,
+]
+test_paths_to_meta_folder: [
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001005339/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001006132/delimited_maps/,
+]
+

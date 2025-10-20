@@ -1,0 +1,63 @@
+# configs/datamodule/eval_full_test.yaml
+# FULL TEST SET EVALUATION - NO SUBSAMPLING, NO FOLD SPLITTING
+# Use for final test set evaluation with best checkpoints
+
+_target_: src.datamodules.merged_random_bin_index.MergedRandomBinIndexDataModule
+
+batch_size: 8  # 8 patients per batch
+batch_size_of_sample: 19  # Small value for test files with limited reads (test files typically have 10-100 reads)
+
+single_read_length: 100
+load_shuffled: False  # No need to shuffle for test
+loading_format: "Nuc"
+
+# CRITICAL: Use 1 fold to get ALL data (no splitting)
+fold_mixing: "samples"  # Required parameter (use "samples")
+number_of_folds: 1      # Only 1 fold = all data, no splitting!
+current_fold: 1         # Use fold 1 (which contains everything)
+per_patient_split: True
+train_fraction: 0.8
+
+cancer_selection: 
+  - "Breast Cancer"
+  - "Colorectal Cancer"
+  - "Lung Cancer"
+  - "Ovarian Cancer"
+  - "Pancreatic Cancer"
+  - "Renal Cancer"
+
+num_workers: 16
+pin_memory: True
+
+# CRITICAL: Match training conditions - use FULL READ DEPTH
+small_portion_sample: false
+train_divide_fasta_by: 1  # No division = full dataset  
+val_divide_fasta_by: 1    # No division = full dataset
+# NOTE: batch_size_of_sample=4096 ensures we use same read depth as training!
+
+output_dir: ${paths.output_dir}
+reverse_complement_augmentation: false  # No augmentation for test (want deterministic results)
+
+# Training Paths (not used for eval, but required by datamodule)
+train_paths_to_index_files: [
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001003601/5Mil_new_index_files_scratch,
+]
+
+train_paths_to_meta_folder: [
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001003601/delimited_maps/,
+]
+
+val_paths_to_index_files: []
+val_paths_to_meta_folder: []
+
+# TEST SETS - FULL, NO SUBSAMPLING
+test_paths_to_index_files: [
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001005339/5Mil_new_index_files_scratch,
+    /groups/nshomron/artemd/scratch/data/illumina_cancer/public_data/EGAD00001006132/5Mil_new_index_files_scratch,
+]
+
+test_paths_to_meta_folder: [
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001005339/delimited_maps/,
+    /groups/nshomron/artemd/tmp_datasetsVol3/cancer_liquid_datasets/EGAD00001006132/delimited_maps/,
+]
+

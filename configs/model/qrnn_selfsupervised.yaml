@@ -1,0 +1,42 @@
+_target_: src.models.qrnn_pretraining_no_labels.QRNNSelfSupervisedModule
+
+# QRNN Self-Supervised Parameters (matching CFormer Run 2 setup)
+lr: 1e-4
+clip: 0.25
+alpha: 1  # Activation regularization
+beta: 1   # Temporal activation regularization
+weight_decay: 0.01
+batch_size: ${datamodule.batch_size}
+batch_size_of_sample: ${datamodule.batch_size_of_sample}
+
+# QRNN encoder configuration (larger for self-supervised)
+encoder:
+  _target_: src.models.components.model.RNNModel
+  rnn_type: QRNN
+  ntoken: 7  # Vocabulary size
+  ninp: 32   # Embedding dimension
+  nhid: 256  # Hidden units (same as qrnn_pretraining)
+  nlayers: 4  # 4 layers for better capacity
+  dropout: 0.3
+  dropouth: 0.3
+  dropouti: 0.3
+  dropoute: 0.1
+  wdrop: 0.2
+  tie_weights: false
+
+# Optimizer
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 1e-4
+  betas: [0.9, 0.999]
+  weight_decay: 0.01
+  eps: 1e-08
+  amsgrad: false
+
+# Scheduler for stable convergence
+scheduler:
+  _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+  _partial_: true
+  T_max: 30  # Should match trainer.max_epochs
+
