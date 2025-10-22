@@ -116,8 +116,6 @@ class SplitCrossEntropyLoss(nn.Module):
     def forward(self, weight, bias, hiddens, targets, verbose=False):
         if self.verbose or verbose:
             for idx in sorted(self.stats):
-                print(f"{idx}: {int(np.mean(self.stats[idx]))}", end=", ")
-            print()
 
         total_loss = None
         if len(hiddens.size()) > 2:
@@ -203,33 +201,3 @@ class SplitCrossEntropyLoss(nn.Module):
         return (total_loss / len(targets)).type_as(weight)
 
 
-if __name__ == "__main__":
-    np.random.seed(42)
-    torch.manual_seed(42)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed(42)
-
-    V = 8
-    H = 10
-    N = 100
-    E = 10
-
-    embed = torch.nn.Embedding(V, H)
-    crit = SplitCrossEntropyLoss(hidden_size=H, splits=[V // 2])
-    bias = torch.nn.Parameter(torch.ones(V))
-    optimizer = torch.optim.SGD(list(embed.parameters()) + list(crit.parameters()), lr=1)
-
-    for _ in range(E):
-        prev = torch.autograd.Variable((torch.rand(N, 1) * 0.999 * V).int().long())
-        x = torch.autograd.Variable((torch.rand(N, 1) * 0.999 * V).int().long())
-        y = embed(prev).squeeze()
-        c = crit(embed.weight, bias, y, x.view(N))
-        print("Crit", c.exp().data[0])
-
-        logprobs = crit.logprob(embed.weight, bias, y[:2]).exp()
-        print(logprobs)
-        print(logprobs.sum(dim=1))
-
-        optimizer.zero_grad()
-        c.backward()
-        optimizer.step()

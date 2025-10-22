@@ -107,7 +107,6 @@ class MergedRandomBinIndexDataModule(LightningDataModule):
             if Path(item).parent.name[-4:] in all_datasets
         ]
 
-        # print( index_files_folders, meta_folders, filtered_list_paths, filtered_list_meta )
         if fold_mixing == "datasets":
             # fold_mixing, number_of_folds, current_fold
             # Set your desired number of folds
@@ -233,7 +232,6 @@ class MergedRandomBinIndexDataModule(LightningDataModule):
                 load_shuffled=self.hparams.load_shuffled,
                 loading_format=self.hparams.loading_format,
             )
-            # print(train_df)
         # Assign test dataset for use in dataloader(s)
         if stage == "test" and not self.data_test:
             test_df = self.load_dataset_df(

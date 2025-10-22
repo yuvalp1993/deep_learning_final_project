@@ -21,7 +21,6 @@ def equalize_cancer_healthy_nums():
         # healthy_rows = df.loc[df["phenotype"] == "Healthy"]
         healthy_rows = df.loc[df["phenotype"] == "Healthy"][
             :min_count
-        ]  # .sample(min_count) # TODO: take only the first ones
 
         # All rows where phenotype does not contain 'Healthy'
         other_rows = df.loc[~df["phenotype"].isin(["Healthy"])]

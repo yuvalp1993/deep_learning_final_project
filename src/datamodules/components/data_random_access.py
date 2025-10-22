@@ -123,9 +123,6 @@ class BinaryIndexFilesDataset(Dataset):
         self.samples_to_class = {}
         # for i, fasta_file in enumerate(self.fasta_filename_list):
         #     self.samples_to_class[fasta_file]  = self.fasta_data["phenotype_index"][i]
-        # print("for dataset in: ", str(self.root_dirs))
-        # print("Total number of reads: ", str(int(self.batches_indexes_data.shape[0])))
-        # print("Number of samples per class: ", str(Counter(self.samples_to_class.values())))
 
     def extract_num_of_reads(self, file):
         binary_file_path = file
@@ -167,7 +164,6 @@ class BinaryIndexFilesDataset(Dataset):
         num_of_valid_lines = int(
             (new_line_number // self.batch_size_of_sample) * self.batch_size_of_sample
         )
-        #print("number of lines: ", min(self.divide_fasta_by, num_of_reads), num_of_reads, self.divide_fasta_by, num_of_valid_lines)
         if num_of_valid_lines == num_of_reads:
             if num_of_reads > 0:
                 num_of_valid_lines = num_of_valid_lines-1
@@ -204,7 +200,6 @@ class BinaryIndexFilesDataset(Dataset):
         with open(fasta_file_path, "rb") as binary_file:
             # binary_file.seek(self.read_size * 100)
             # opened_line = binary_file.read(self.read_size)
-            # print("\n\n\n ------------example nucleotide: ", decode(opened_line[0 : self.len_encoded_nuc_seq], 3, self.fasta_read_length*2), self.fasta_read_length)
             metadata_list = []
             readstrs_binary = []
             qual_list = []

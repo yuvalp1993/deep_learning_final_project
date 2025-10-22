@@ -68,10 +68,6 @@ def shuffle_file_data(root_dir, file_name, read_size):
     shuffled_data = shuffled_data.tobytes()
     assert len(f_data) == len(shuffled_data)
 
-    print(
-        "SAVING SHUFFLED",
-        os.path.join(root_dir, "tmp", file_name[0:-4] + ".notAlignedToGenes.idx"),
-    )
 
     if "aligned_to_genes" in root_dir:
         open(
@@ -222,7 +218,6 @@ class IluminaMetaParser:
             self.validate_files()
             self._data.reset_index(drop=True, inplace=True)
             self.__train_test_split()
-            print("---------\n\n\n\n-------- THE TABLE:", self._data)
         return self._data[FINAL_COLS]
 
     @staticmethod
